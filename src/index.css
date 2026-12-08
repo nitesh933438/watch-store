@@ -1,10 +1,129 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-signature: "Dancing Script", cursive;
 }
 
 body {
   font-family: var(--font-sans);
 }
+@media print {
+  /* Reset background to ensure a white A4 */
+  html, body {
+    width: 210mm !important;
+    height: auto !important;
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  
+  body * {
+    visibility: hidden;
+  }
+  #invoice-content, #invoice-content * {
+    visibility: visible;
+  }
+  #invoice-content {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 210mm !important; /* Force true A4 layout width */
+    max-width: none !important;
+    min-width: 210mm !important;
+    padding: 10mm !important; /* Reset layout specifically for PDF A4 boundaries */
+    margin: 0 !important;
+    background: white !important; /* Ignore dark mode for print */
+    color: black !important;
+    box-shadow: none !important;
+  }
+  
+  /* Reset background inversions specifically during print if dark mode is on */
+  html.dark #invoice-content, html.dark #invoice-content * {
+    background-color: transparent !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+  }
+  
+  html.dark #invoice-content table, html.dark #invoice-content th, html.dark #invoice-content td {
+    border-color: #cbd5e1 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+  
+  @page {
+    size: A4 portrait;
+    margin: 0; /* Browsers handle margins arbitrarily, best to do it via container padding */
+  }
+}
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility custom-scrollbar {
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #f8fafc;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 20px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* Dark Mode Elegant Variable Swap */
+html.dark {
+  color-scheme: dark;
+  
+  /* Swap White and Black for complete inversion */
+  --color-white: #0f172a;
+  --color-black: #f8fafc;
+  
+  /* Swap Slate palette colors to maintain component visual weights */
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f8fafc;
+  --color-slate-950: #ffffff;
+
+  /* Swap Gray palette for generic borders */
+  --color-gray-50: #030712;
+  --color-gray-100: #111827;
+  --color-gray-200: #1f2937;
+  --color-gray-300: #374151;
+  --color-gray-400: #4b5563;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #9ca3af;
+  --color-gray-700: #d1d5db;
+  --color-gray-800: #e5e7eb;
+  --color-gray-900: #f3f4f6;
+  --color-gray-950: #ffffff;
+}
+
+html.dark body {
+  background-color: #020617;
+  color: #f8fafc;
+}
+
+/* Explicit fixes for specific arbitrary colors or overrides */
+html.dark .bg-\[\#f1f3f6\] { background-color: #020617; }
+html.dark img.bg-white { background-color: transparent !important; }
+html.dark input { background-color: #0f172a; color: #f8fafc; }

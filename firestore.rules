@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // 
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (optional)
+    //   - email: string (required) - validated format
+    //   - phoneNumber: string (optional)
+    //   - photoURL: string (optional) - validated format
+    //   - walletBalance: number (optional) - defaults to 0
+    //   - savedAddresses: list (optional) - defaults to []
+    //   - role: string (optional) - defaults to 'client'
+    //   - createdAt: string (optional) - ISO 8601 format
+    //
+    // Collection: orders
+    // Document ID: {orderId}
+    // Fields:
+    //   - orderId: string (required)
+    //   - userId: string (required) - owner
+    //   - items: list (required) - non-empty
+    //   - total: number (required) - positive
+    //   - status: string (required) - enum
+    //   - createdAt: string (required)
+    //   - estimatedDelivery: string (required)
+    //
+    // Collection: users/{uid}/notifications
+    // Document ID: {notificationId}
+    // Fields:
+    //   - uid: string (required)
+    //   - title: string (required)
+    //   - message: string (optional)
+    //   - read: bool (required)
+    //   - createdAt: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'client') == 'admin') ||
+        (request.auth.token.email == "nitesh933438@gmail.com" && request.auth.token.get('email_verified', false) == true)
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (isValidUrl(data.photoURL) && data.photoURL.size() < 500)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() < 20)) &&
+             (!('walletBalance' in data) || (data.walletBalance is number && data.walletBalance >= 0)) &&
+             (!('savedAddresses' in data) || (data.savedAddresses is list && data.savedAddresses.size() < 20)) &&
+             (!('role' in data) || (data.role in ['admin', 'client'])) &&
+             (!('createdAt' in data) || isValidDateString(data.createdAt)) &&
+             (!('defaultLocation' in data) || (data.defaultLocation is string && data.defaultLocation.size() < 100)) &&
+             (!('recentLocations' in data) || (data.recentLocations is list && data.recentLocations.size() <= 10)) &&
+             (!('wishlist' in data) || (data.wishlist is list && data.wishlist.size() <= 100));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderId', 'userId', 'items', 'total', 'status', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.total is number &&
+             data.items is list &&
+             data.status is string &&
+             data.orderId is string &&
+             isValidDateString(data.createdAt) &&
+             (!('phone' in data) || data.phone is string);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['uid', 'title', 'read', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             (!('message' in data) || (data.message is string && data.message.size() < 1000)) &&
+             data.read is bool &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data);
+      allow update: if isAdmin() || (
+        isAuthenticated() && 
+        resource.data.userId == request.auth.uid && 
+        request.resource.data.status == 'cancelled' && 
+        resource.data.status == 'placed' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelledAt'])
+      );
+    }
+
+    match /users/{uid}/notifications/{notificationId} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid) && isValidNotification(request.resource.data);
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

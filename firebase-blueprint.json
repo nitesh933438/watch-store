@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID from Firebase Auth." },
+        "displayName": { "type": "string", "description": "User's full name." },
+        "email": { "type": "string", "format": "email", "description": "User's email address." },
+        "phoneNumber": { "type": "string", "description": "User's mobile number for OTP." },
+        "photoURL": { "type": "string", "format": "uri", "description": "Profile picture URL." },
+        "walletBalance": { "type": "number", "description": "Available credit in luxury wallet." },
+        "savedAddresses": { "type": "array", "description": "List of shipping addresses." },
+        "role": { "type": "string", "description": "Account type (client or admin)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when the account was created." }
+      },
+      "required": ["uid", "email"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Details of an order placed by a user.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "userId": { "type": "string" },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["placed", "packed", "shipped", "out_for_delivery", "delivered"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "estimatedDelivery": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "userId", "items", "total", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User ID this notification belongs to." },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles stored by their Auth UID."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Global orders collection."
+    },
+    "/users/{uid}/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User-specific notifications history."
+    }
+  }
+}
